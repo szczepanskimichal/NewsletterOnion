@@ -17,37 +17,95 @@ namespace NewsletterOnion.Test
 
             // assert
             Assert.That(!result.IsSuccess);
-            Assert.That(result.Message, Is.EqualTo( "Invalid email"));
+            Assert.That(result.Message, Is.EqualTo("Invalid email"));
         }
 
         class SubscriptionRepositoryMock : ISubscriptionRepository
         {
+            private Subscription _subscription;
+            public int SubscriptionAddedCount { get; private set; }
+
+            public SubscriptionRepositoryMock(Subscription subscription)
+            {
+                _subscription = subscription;
+            }
+
             public Task<Subscription?> GetByEmailAsync(string email)
             {
-                var subscription = new Subscription();
-                subscription.IsConfirmed = true;
-                return Task.FromResult(subscription)!;
+
+                return Task.FromResult(_subscription)!;
             }
 
             public Task AddAsync(Subscription subscription)
             {
+                SubscriptionAddedCount++;
                 return Task.CompletedTask;
             }
+
         }
-        
+
         [Test]
 
         public async Task TestAleredyRegistered()
         {
             //arrange
-            var mockRepo=new SubscriptionRepositoryMock();
+            var mockRepo = new SubscriptionRepositoryMock(new Subscription { IsConfirmed = true });
             var service = new NewsletterService(mockRepo, null);
-            
+
             //act
             var result = await service.SubscribeAsync("michalszczepanski07@gmail.com");
             //assert
             Assert.That(!result.IsSuccess);
-            Assert.That(result.Message, Is.EqualTo( "Already subscribed"));
+            Assert.That(result.Message, Is.EqualTo("Already subscribed"));
+        }
+
+        class EmailSenderMock : IEmailSender
+        {
+            //public int HasSentEmail { get; private set; }
+            public int EmailSentCount { get; private set; }
+
+            public Task Send(Email email)
+            {
+                //HasSentEmail = true;
+                EmailSentCount++;
+                return Task.CompletedTask;
+            }
+
+        }
+
+        [Test]
+
+        public async Task TestExistingUnconfirmed()
+        {
+            //arrange
+            var mockRepo = new SubscriptionRepositoryMock(new Subscription { IsConfirmed = false });
+            var mockEmail = new EmailSenderMock();
+            var service = new NewsletterService(mockRepo, mockEmail);
+
+            //act
+            var result = await service.SubscribeAsync("michalszczepanski07@gmail.com");
+            //assert
+            Assert.That(result.IsSuccess);
+            Assert.That(mockEmail.EmailSentCount, Is.EqualTo(1));
+            Assert.That(result.Message, Is.EqualTo("Confirmation email resent"));
+        }
+
+        [Test]
+
+        public async Task TestNewSubscription()
+        {
+            //arrange
+            var mockRepo = new SubscriptionRepositoryMock(null);
+            var mockEmail = new EmailSenderMock();
+            var service = new NewsletterService(mockRepo, mockEmail);
+
+            //act
+            var result = await service.SubscribeAsync("michalszczepanski07@gmail.com");
+            //assert
+            Assert.That(result.IsSuccess);
+            Assert.That(mockEmail.EmailSentCount, Is.EqualTo(1));
+            Assert.That(mockRepo.SubscriptionAddedCount, Is.EqualTo(1));
+            Assert.That(result.Message, Is.EqualTo("New Subscription created"));
         }
     }
 }

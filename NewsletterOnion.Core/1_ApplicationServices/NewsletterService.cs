@@ -43,7 +43,7 @@ namespace NewsletterOnion.Core._1_ApplicationServices
             await _repo.AddAsync(newSubscription);
             await SendVerificationEmail(emailAddress, newSubscription);
 
-            return Result.Ok("Subscription created");
+            return Result.Ok("New Subscription created");
         }
 
         public async Task<Result> VerifySubscriptionAsync()
